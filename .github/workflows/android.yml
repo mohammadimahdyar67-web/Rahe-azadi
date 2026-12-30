@@ -35,19 +35,32 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Import and validate project
+      - name: Prepare temporary debug signing key
         run: |
-          godot --headless --editor --path . --quit
+          mkdir -p build
+          keytool -genkeypair -noprompt \
+            -keystore build/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Import and validate project
+        run: godot --headless --editor --path . --quit
 
       - name: Runtime smoke test
-        run: |
-          godot --headless --path . --quit-after 8
+        run: godot --headless --path . --quit-after 8
 
       - name: Export debug APK
         run: |
-          mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/rahe-azadi-debug.apk
           test -s build/rahe-azadi-debug.apk
+
+      - name: Verify APK archive and signature
+        run: |
+          unzip -t build/rahe-azadi-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/rahe-azadi-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
